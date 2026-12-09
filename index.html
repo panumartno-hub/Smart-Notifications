@@ -141,13 +141,15 @@ input,select,textarea{font-size:16px;padding:10px 12px;border:1.5px solid var(--
   <section id="calv" hidden aria-label="ปฏิทินรายเดือน"><div class="calhd"><button type="button" id="cPrev" aria-label="เดือนก่อน">‹</button><b id="cTitle"></b><button type="button" id="cNext" aria-label="เดือนถัดไป">›</button></div><div class="cal" id="cal"></div><div class="daypick" id="dayPick"></div></section>
   <div class="tools">
     <button class="btn pri" id="exportAll" type="button">ส่งนัดทั้งหมดเข้าปฏิทิน iPhone</button>
+    <button class="btn" id="shareAll" type="button">บันทึกเป็นไฟล์ .ics</button>
     <button class="btn" id="notifBtn" type="button">เปิดการแจ้งเตือนและเสียง</button>
   </div>
   <section class="how">
     <h2>ให้ iPhone เตือนแม้ปิดแอปอยู่</h2>
     <ol>
-      <li>กด <b>เพิ่มลงปฏิทิน</b> ที่นัด หรือ <b>ส่งนัดทั้งหมด</b> แล้วเลือกเปิดด้วย <b>ปฏิทิน</b> (Calendar)</li>
-      <li>กด <b>เพิ่มทั้งหมด</b> ปฏิทิน iPhone จะเตือนตามเวลาที่ตั้งไว้ทุกรอบ แม้ไม่ได้เปิดหน้านี้ และไม่ต้องต่อเน็ต</li>
+      <li>กด <b>เพิ่มลงปฏิทิน iPhone</b> ที่นัด หรือ <b>ส่งนัดทั้งหมดเข้าปฏิทิน iPhone</b> จะขึ้นหน้ารายการนัดของปฏิทิน</li>
+      <li>กด <b>เพิ่มทั้งหมด</b> (Add All) แล้วกด <b>เสร็จสิ้น</b> เพื่อกลับเข้าแอป ปฏิทิน iPhone จะเตือนตามเวลาที่ตั้งไว้ทุกรอบ แม้ไม่ได้เปิดหน้านี้ และไม่ต้องต่อเน็ต</li>
+      <li>ถ้าไม่ขึ้นหน้าปฏิทิน ให้กด <b>บันทึกเป็นไฟล์ .ics</b> เลือกบันทึกไปยังแอปไฟล์ แล้วเปิดไฟล์นั้นจากแอปไฟล์</li>
       <li>ถ้าแก้นัดในนี้ ให้ส่งเข้าปฏิทินใหม่ แล้วลบนัดเก่าในปฏิทิน</li>
     </ol>
     <p class="small">ขณะเปิดหน้านี้อยู่ แอปจะเด้งเตือนและส่งเสียงให้ด้วย แต่หน้าเว็บที่ปิดไปแล้วเตือนเองไม่ได้ จึงใช้ปฏิทิน iPhone เป็นตัวเตือนหลัก <span id="syncNote"></span></p>
@@ -319,12 +321,17 @@ function vevent(a){const s=parseDay(a.date);const by=['SU','MO','TU','WE','TH','
   for(const m of a.rem)L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(a.name),'TRIGGER:-PT'+m+'M','END:VALARM');
   L.push('END:VEVENT');return L}
 function ics(arr){return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nadngan//TH','CALSCALE:GREGORIAN',...arr.flatMap(vevent),'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n'}
-async function saveIcs(arr,name){
+// open straight in iOS Calendar's "Add All" preview
+function saveIcs(arr,name){
+  const text=ics(arr);
+  location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(text);
+  toast('กด "เพิ่มทั้งหมด" เพื่อใส่นัดลงปฏิทิน')}
+// fallback: share the file (Save to Files, then tap it)
+async function shareIcs(arr,name){
   const text=ics(arr);
   try{const f=new File([text],name,{type:'text/calendar'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});toast('เลือก "ปฏิทิน" แล้วกดเพิ่มทั้งหมด');return}}catch(e){if(e&&e.name==='AbortError')return}
-  const url=URL.createObjectURL(new Blob([text],{type:'text/calendar'}));const l=document.createElement('a');l.href=url;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  toast('กดเพิ่มทั้งหมด เพื่อใส่นัดลงปฏิทิน')}
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});toast('ถ้าเลือก "บันทึกไปยังแอปไฟล์" ให้เปิดไฟล์จากแอปไฟล์ แล้วกดเพิ่มทั้งหมด');return}}catch(e){if(e&&e.name==='AbortError')return}
+  const url=URL.createObjectURL(new Blob([text],{type:'text/calendar'}));const l=document.createElement('a');l.href=url;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 
 // ---------- in-page alarms ----------
 let actx=null;
@@ -367,6 +374,7 @@ $('form').addEventListener('submit',e=>{e.preventDefault();const a=readForm();if
   saveOne(a);closeForm();toast('บันทึกแล้ว อย่าลืมกดเพิ่มลงปฏิทิน iPhone')});
 let delArm=0;$('fDel').onclick=()=>{if(!editing)return;if(Date.now()-delArm>3000){delArm=Date.now();$('fDel').textContent='กดอีกครั้งเพื่อลบ';setTimeout(()=>$('fDel').textContent='ลบนัด',3000);return}
   delOne(editing.id);closeForm();$('fDel').textContent='ลบนัด';toast('ลบแล้ว')};
+$('shareAll').onclick=()=>{if(sample||!appts.length){toast('ยังไม่มีนัดของคุณ เพิ่มนัดก่อนนะ');return}shareIcs(appts,'นัดงานทั้งหมด.ics')};
 $('exportAll').onclick=()=>{if(sample||!appts.length){toast('ยังไม่มีนัดของคุณ เพิ่มนัดก่อนนะ');return}saveIcs(appts,'นัดงานทั้งหมด.ics')};
 $('notifBtn').onclick=async()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume()}catch(e){}
   soundOn=true;$('notifBtn').textContent='เสียงเตือนเปิดอยู่';

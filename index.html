@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>นัดงาน เตือนล่วงหน้า</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="นัดงาน">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#ffd23f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday work tool, calm and clear for a forgetful person
+   IDEA a desk appointment book with a yellow sticky note for what is next
+   PICTURE the next-appointment note with a big time and live countdown, then the agenda with hanging times
+   COLOUR white paper, near-black ink, sticky-note yellow, alarm red for clashes
+   TYPE IBM Plex Sans Thai 700 for times and titles, 400 for text
+   LAYOUT laptop: note + clash panel side by side, agenda below; phone: one column, sticky add button */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#15171a,#eef0f2);--mute:light-dark(#5d636b,#a3a9b1);--line:light-dark(#e3e5e8,#2b2e33);--note:light-dark(#ffd23f,#3a3110);--noteink:light-dark(#2a2100,#ffe27a);--red:light-dark(#d62839,#ff6b78);--redbg:light-dark(#fdecee,#2d1418);--card:light-dark(#f6f7f8,#1b1d21);--acc:light-dark(#15171a,#ffd23f);--accink:light-dark(#ffffff,#15171a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:8px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.1;margin:0;letter-spacing:-.01em}
+h2{font-size:20px;margin:0 0 10px}
+.sub{color:var(--mute);margin:2px 0 0}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:8px 18px;border-radius:12px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:500}
+.btn.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.btn.red{border-color:var(--red);color:var(--red)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.chip:focus-visible,.row:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn:active{transform:translateY(1px)}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.note{background:var(--note);color:var(--noteink);border-radius:6px 6px 22px 6px;padding:22px 24px;box-shadow:0 2px 0 rgba(0,0,0,.06),0 14px 28px -18px rgba(0,0,0,.35);transform:rotate(-.6deg);display:flex;flex-direction:column;gap:6px}
+.note .lab{font-weight:500;font-size:15px}
+.note .t{font-size:clamp(44px,9vw,72px);font-weight:700;line-height:1;white-space:nowrap}
+.note .ti{font-size:24px;font-weight:700;line-height:1.25}
+.note .cd{font-size:17px;font-weight:500}
+.note .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.note .btn{border-color:var(--noteink);color:var(--noteink)}
+.clash{border:2px solid var(--red);background:var(--redbg);border-radius:16px;padding:18px 20px}
+.clash h2{color:var(--red)}
+.clash ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.clash li{border-top:1px solid color-mix(in srgb,var(--red) 30%,transparent);padding-top:8px}
+.clash.ok{border-color:var(--line);background:var(--card)}
+.clash.ok h2{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:2px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.day{margin-top:22px}
+.day h3{font-size:15px;font-weight:700;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid var(--ink);display:flex;justify-content:space-between;gap:8px}
+.day h3 span{color:var(--mute);font-weight:400}
+.row{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 18px;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px}
+.row:hover{background:var(--card)}
+.row .tm{font-size:24px;font-weight:700;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .tm small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+.row .nm{font-weight:700;font-size:17px}
+.row .meta{color:var(--mute);font-size:14px}
+.row.bad{box-shadow:inset 4px 0 0 var(--red);padding-left:12px}
+.row .warn{color:var(--red);font-size:14px;font-weight:500}
+.row.past{opacity:.5}
+.empty{color:var(--mute);padding:14px 4px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.how{background:var(--card);border-radius:16px;padding:20px 22px;margin-top:26px}
+.how ol{margin:0;padding-left:22px}
+.how li{margin:6px 0}
+.small{font-size:14px;color:var(--mute)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:5;box-shadow:0 10px 24px -10px rgba(0,0,0,.5);display:none}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px max(18px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-bottom))}
+@media(min-width:700px){.sheet{align-items:center}.panel{border-radius:20px}}
+form{display:grid;gap:14px}
+label{display:grid;gap:4px;font-weight:500;font-size:15px}
+input,select,textarea{font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px;width:100%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.three{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
+.rem{display:flex;flex-wrap:wrap;gap:8px}
+.rem button{min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:15px}
+.rem button[aria-pressed=true]{background:var(--note);border-color:var(--note);color:var(--noteink);font-weight:700}
+.live{border-radius:12px;padding:10px 14px;font-size:15px;display:none}
+.live.on{display:block;background:var(--redbg);color:var(--red);border:1.5px solid var(--red)}
+.live.day{display:block;background:color-mix(in srgb,var(--note) 35%,var(--bg));color:var(--ink);border:1.5px solid var(--note)}
+.live b{display:block;margin-bottom:2px}
+.live ul{margin:4px 0 0;padding-left:20px}
+.fbtn{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.alarm{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(520px,calc(100% - 24px));background:var(--red);color:#fff;border-radius:16px;padding:14px 18px;z-index:20;display:none;box-shadow:0 14px 30px -12px rgba(0,0,0,.5)}
+.alarm.on{display:block;animation:pop .35s ease-out}
+.alarm b{font-size:19px;display:block}
+.alarm .btn{border-color:#fff;color:#fff;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:30;display:none;max-width:calc(100% - 24px)}
+.toast.on{display:block}
+@keyframes pop{from{transform:translate(-50%,-14px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.alarm.on{animation:none}.note{transform:none}}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}.fab{display:inline-block}.top .btn.pri{display:none}.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.three label:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div><h1>นัดงาน</h1><p class="sub">เตือนล่วงหน้าหลายรอบ และบอกทันทีเมื่อนัดเวลาชนกัน</p></div>
+  <button class="btn pri" id="addTop" type="button">+ เพิ่มนัด</button>
+</div></header>
+
+<main class="band" style="padding-top:12px"><div class="wrap">
+  <section class="hero">
+    <div class="note" id="next"></div>
+    <div class="clash" id="clash"></div>
+  </section>
+  <p class="small" id="sampleNote" hidden>นี่คือนัดตัวอย่าง จะหายไปเองเมื่อคุณเพิ่มนัดแรก</p>
+  <section id="agenda" aria-label="นัด 14 วันข้างหน้า"></section>
+  <div class="tools">
+    <button class="btn pri" id="exportAll" type="button">ส่งนัดทั้งหมดเข้าปฏิทิน iPhone</button>
+    <button class="btn" id="notifBtn" type="button">เปิดการแจ้งเตือนและเสียง</button>
+  </div>
+  <section class="how">
+    <h2>ให้ iPhone เตือนแม้ปิดแอปอยู่</h2>
+    <ol>
+      <li>กด <b>เพิ่มลงปฏิทิน</b> ที่นัด หรือ <b>ส่งนัดทั้งหมด</b> แล้วเลือกเปิดด้วย <b>ปฏิทิน</b> (Calendar)</li>
+      <li>กด <b>เพิ่มทั้งหมด</b> ปฏิทิน iPhone จะเตือนตามเวลาที่ตั้งไว้ทุกรอบ แม้ไม่ได้เปิดหน้านี้ และไม่ต้องต่อเน็ต</li>
+      <li>ถ้าแก้นัดในนี้ ให้ส่งเข้าปฏิทินใหม่ แล้วลบนัดเก่าในปฏิทิน</li>
+    </ol>
+    <p class="small">ขณะเปิดหน้านี้อยู่ แอปจะเด้งเตือนและส่งเสียงให้ด้วย แต่หน้าเว็บที่ปิดไปแล้วเตือนเองไม่ได้ จึงใช้ปฏิทิน iPhone เป็นตัวเตือนหลัก <span id="syncNote"></span></p>
+  </section>
+</div></main>
+
+<button class="btn pri fab" id="addFab" type="button">+ เพิ่มนัด</button>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <div class="panel">
+    <h2 id="fTitle">เพิ่มนัด</h2>
+    <form id="form">
+      <label>เรื่อง<input id="fName" required maxlength="120" placeholder="เช่น ประชุมลูกค้า"></label>
+      <div class="three">
+        <label>วันที่<input id="fDate" type="date" required></label>
+        <label>เริ่ม<input id="fStart" type="time" required></label>
+        <label>ถึง<input id="fEnd" type="time" required></label>
+      </div>
+      <div class="two">
+        <label>สถานที่<input id="fPlace" maxlength="120" placeholder="ไม่ใส่ก็ได้"></label>
+        <label>นัดซ้ำ<select id="fRep">
+          <option value="none">ไม่ซ้ำ</option><option value="daily">ทุกวัน</option><option value="weekdays">ทุกวันทำงาน (จ.–ศ.)</option><option value="weekly">ทุกสัปดาห์</option><option value="monthly">ทุกเดือน</option>
+        </select></label>
+      </div>
+      <div><div style="font-weight:500;font-size:15px;margin-bottom:6px">เตือนล่วงหน้า (เลือกได้หลายรอบ)</div><div class="rem" id="fRem"></div></div>
+      <label>โน้ต<textarea id="fNote" rows="2" maxlength="500" placeholder="ของที่ต้องเตรียม, ลิงก์ประชุม"></textarea></label>
+      <div class="live" id="fLive" role="status"></div>
+      <div class="fbtn">
+        <button class="btn red" type="button" id="fDel">ลบนัด</button>
+        <span style="display:flex;gap:10px;flex-wrap:wrap;margin-left:auto">
+          <button class="btn" type="button" id="fCancel">ยกเลิก</button>
+          <button class="btn pri" type="submit" id="fSave">บันทึก</button>
+        </span>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="alarm" id="alarm" role="alert"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const REM=[[0,'ตรงเวลา'],[5,'5 นาที'],[15,'15 นาที'],[30,'30 นาที'],[60,'1 ชม.'],[120,'2 ชม.'],[1440,'1 วัน'],[2880,'2 วัน'],[10080,'1 สัปดาห์']];
+const REP={none:'',daily:'ทุกวัน',weekdays:'ทุกวันทำงาน',weekly:'ทุกสัปดาห์',monthly:'ทุกเดือน'};
+const DAYS=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+const MON=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const mins=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const remLabel=m=>(REM.find(r=>r[0]===m)||[0,m+' นาที'])[1];
+const thDate=d=>'วัน'+DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+let appts=[];let sample=false;let db=null;let col=null;let editing=null;let soundOn=false;
+const LS='nadngan.appts.v1',FIRED='nadngan.fired.v1';
+function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+function makeSample(){const t=new Date();const d0=ymd(t),d1=ymd(addDays(t,1)),d3=ymd(addDays(t,3));
+  return [
+  {id:'s1',name:'ประชุมทีมประจำสัปดาห์',date:d1,start:'09:30',end:'10:30',place:'ห้องประชุม 3',rep:'weekly',rem:[1440,15],note:''},
+  {id:'s2',name:'คุยงานกับลูกค้า บริษัทเอบีซี',date:d1,start:'10:00',end:'11:00',place:'Zoom',rep:'none',rem:[60,15],note:'เตรียมใบเสนอราคา'},
+  {id:'s3',name:'ส่งรายงานยอดขาย',date:d0,start:'16:00',end:'16:30',place:'',rep:'none',rem:[120,30,0],note:''},
+  {id:'s4',name:'อบรมระบบบัญชีใหม่',date:d3,start:'13:00',end:'15:00',place:'ชั้น 5',rep:'none',rem:[2880,1440,60],note:''}]}
+
+// does appointment a occur on day d (Date at midnight)
+function occurs(a,d){const s=parseDay(a.date);if(d<s)return false;
+  switch(a.rep){case 'none':return ymd(d)===a.date;case 'daily':return true;
+  case 'weekdays':return d.getDay()>0&&d.getDay()<6;case 'weekly':return d.getDay()===s.getDay();
+  case 'monthly':return d.getDate()===s.getDate();default:return false}}
+function occList(list,from,days){const out=[];for(let i=0;i<days;i++){const d=addDays(from,i);
+  for(const a of list)if(occurs(a,d)){const st=new Date(d);st.setMinutes(mins(a.start));const en=new Date(d);en.setMinutes(Math.max(mins(a.end),mins(a.start)+1));out.push({a,day:d,st,en})}}
+  return out.sort((x,y)=>x.st-y.st)}
+function clashes(occ){const res=[];for(let i=0;i<occ.length;i++)for(let j=i+1;j<occ.length&&occ[j].st<occ[i].en;j++)if(occ[j].a.id!==occ[i].a.id)res.push([occ[i],occ[j]]);return res}
+
+function list(){return sample?makeSample():appts}
+function fmtLeft(ms){if(ms<0)return 'กำลังเกิดขึ้นตอนนี้';const m=Math.round(ms/60000);if(m<60)return 'อีก '+m+' นาที';const h=Math.floor(m/60);if(h<24)return 'อีก '+h+' ชม. '+(m%60)+' นาที';const d=Math.floor(h/24);return 'อีก '+d+' วัน '+(h%24)+' ชม.'}
+
+function render(){
+  const L=list();const today=addDays(new Date(),0);const t0=new Date(today.getFullYear(),today.getMonth(),today.getDate());const now=new Date();
+  $('sampleNote').hidden=!sample;
+  const occ=occList(L,t0,60);const cl=clashes(occ);const bad=new Set(cl.flatMap(p=>[p[0],p[1]]));
+  // next
+  const nx=occ.find(o=>o.en>now);
+  $('next').innerHTML=nx?`<div class="lab">นัดถัดไป · ${esc(thDate(nx.day))}</div><div class="t">${esc(nx.a.start)}</div><div class="ti">${esc(nx.a.name)}</div><div class="cd" id="cd">${esc(fmtLeft(nx.st-now))}</div>${nx.a.place?`<div>${esc(nx.a.place)}</div>`:''}<div class="chips">${nx.a.rem.map(m=>`<span class="chip">เตือน ${m?esc(remLabel(m))+'ก่อน':'ตรงเวลา'}</span>`).join('')}</div><div class="acts"><button class="btn" type="button" data-ics="${esc(nx.a.id)}">เพิ่มลงปฏิทิน iPhone</button><button class="btn" type="button" data-edit="${esc(nx.a.id)}">แก้ไข</button></div>`
+    :`<div class="lab">นัดถัดไป</div><div class="ti">ยังไม่มีนัดใน 60 วันนี้</div><div class="acts"><button class="btn" type="button" data-add="1">+ เพิ่มนัดแรก</button></div>`;
+  // clash panel
+  const shown=cl.filter(p=>p[1].en>now).slice(0,4);
+  $('clash').className='clash'+(shown.length?'':' ok');
+  $('clash').innerHTML=shown.length?`<h2>นัดชนกัน ${cl.filter(p=>p[1].en>now).length} คู่</h2><ul>${shown.map(([x,y])=>`<li><b>${esc(thDate(x.day))}</b><br>${esc(x.a.start)}–${esc(x.a.end)} ${esc(x.a.name)}<br>${esc(y.a.start)}–${esc(y.a.end)} ${esc(y.a.name)}</li>`).join('')}</ul>`
+    :`<h2>ไม่มีนัดชนกัน</h2><p class="small" style="margin:0">ตรวจล่วงหน้า 60 วัน รวมนัดที่ตั้งซ้ำแล้ว ถ้าเพิ่มนัดที่เวลาทับกัน จะขึ้นเตือนตรงนี้และในหน้าเพิ่มนัด</p>`;
+  // agenda 14 days
+  let h='';for(let i=0;i<14;i++){const d=addDays(t0,i);const items=occ.filter(o=>o.day.getTime()===d.getTime());
+    if(!items.length&&i>1)continue;
+    h+=`<div class="day"><h3>${i===0?'วันนี้':i===1?'พรุ่งนี้':esc(thDate(d))}<span>${i<2?esc(thDate(d)):''} ${items.length?items.length+' นัด':''}</span></h3>`;
+    h+=items.length?items.map(o=>{const isBad=bad.has(o);const with_=isBad?cl.filter(p=>p[0]===o||p[1]===o).map(p=>(p[0]===o?p[1]:p[0]).a.name):[];
+      return `<div class="row${isBad?' bad':''}${o.en<now?' past':''}" tabindex="0" role="button" data-edit="${esc(o.a.id)}"><div class="tm">${esc(o.a.start)}<small>ถึง ${esc(o.a.end)}</small></div><div><div class="nm">${esc(o.a.name)}</div><div class="meta">${[o.a.place,REP[o.a.rep]].filter(Boolean).map(esc).join(' · ')}</div>${isBad?`<div class="warn">ชนกับ: ${with_.map(esc).join(', ')}</div>`:''}<div class="chips meta" style="margin-top:4px">${o.a.rem.map(m=>`<span class="chip">${m?esc(remLabel(m)):'ตรงเวลา'}</span>`).join('')}</div></div></div>`}).join('')
+      :`<div class="empty">ว่าง ไม่มีนัด</div>`;
+    h+='</div>'}
+  $('agenda').innerHTML=h;
+}
+
+// ---------- form ----------
+let remSel=new Set();
+function drawRem(){$('fRem').innerHTML=REM.map(([m,l])=>`<button type="button" data-m="${m}" aria-pressed="${remSel.has(m)}">${m?esc(l)+' ก่อน':'ตรงเวลา'}</button>`).join('')}
+function openForm(a){
+  editing=a||null;const n=new Date();n.setMinutes(0);n.setHours(n.getHours()+1);
+  $('fTitle').textContent=a?'แก้ไขนัด':'เพิ่มนัด';
+  $('fName').value=a?.name||'';$('fDate').value=a?.date||ymd(n);$('fStart').value=a?.start||pad(n.getHours())+':00';
+  $('fEnd').value=a?.end||pad((n.getHours()+1)%24)+':00';$('fPlace').value=a?.place||'';$('fRep').value=a?.rep||'none';$('fNote').value=a?.note||'';
+  remSel=new Set(a?a.rem:(lsGet('nadngan.defrem',[1440,60,15])));drawRem();
+  $('fDel').style.visibility=a&&!sample?'visible':'hidden';
+  $('sheet').classList.add('on');checkLive();setTimeout(()=>$('fName').focus(),50)}
+function closeForm(){$('sheet').classList.remove('on');editing=null}
+function readForm(){return{id:editing&&!sample?editing.id:uid(),name:$('fName').value.trim(),date:$('fDate').value,start:$('fStart').value,end:$('fEnd').value,place:$('fPlace').value.trim(),rep:$('fRep').value,rem:[...remSel].sort((a,b)=>b-a),note:$('fNote').value.trim()}}
+let sameDayHits=[];
+function checkLive(){const c=readForm();const box=$('fLive');sameDayHits=[];$('fSave').textContent='บันทึก';delete box.dataset.dayack;
+  if(!c.date||!c.start||!c.end){box.className='live';return}
+  if(mins(c.end)<=mins(c.start)){box.className='live on';box.textContent='เวลาสิ้นสุดต้องหลังเวลาเริ่ม';return}
+  const others=appts.filter(a=>a.id!==c.id);const from=parseDay(c.date);
+  const occ=occList([...others,c],from,c.rep==='none'?1:60);
+  const hits=clashes(occ).filter(p=>p[0].a===c||p[1].a===c);
+  // appointments already booked on the chosen day (time clash or not)
+  sameDayHits=occList(others,from,1);
+  if(!hits.length&&!sameDayHits.length){box.className='live';return}
+  let h='';
+  if(hits.length){const p=hits[0];const o=p[0].a===c?p[1]:p[0];
+    h+=`<b>เวลาชนกับนัดเดิม</b>"${esc(o.a.name)}" ${esc(o.a.start)}–${esc(o.a.end)} (${esc(thDate(o.day))})`+(hits.length>1&&c.rep!=='none'?` และวันอื่นอีก ${hits.length-1} ครั้ง`:'')}
+  if(sameDayHits.length){h+=`${h?'<br><br>':''}<b>${esc(thDate(from))} คุณรับนัดไว้แล้ว ${sameDayHits.length} นัด</b><ul>${sameDayHits.map(o=>`<li>${esc(o.a.start)}–${esc(o.a.end)} ${esc(o.a.name)}${o.a.place?' · '+esc(o.a.place):''}</li>`).join('')}</ul>`}
+  box.className='live '+(hits.length?'on':'day');box.innerHTML=h+'<div style="margin-top:6px">ยังบันทึกได้ ถ้าแน่ใจว่าไปได้</div>'}
+
+// ---------- storage ----------
+async function saveOne(a){
+  if(sample){sample=false;appts=[]}
+  const i=appts.findIndex(x=>x.id===a.id);if(i>=0)appts[i]=a;else appts.push(a);
+  lsSet(LS,appts);lsSet('nadngan.defrem',a.rem);render();
+  if(col){try{await col.doc(a.id).set(a)}catch(e){toast('บันทึกในเครื่องแล้ว แต่ซิงก์ไม่สำเร็จ')}}}
+async function delOne(id){appts=appts.filter(a=>a.id!==id);lsSet(LS,appts);if(!appts.length)sample=true;render();
+  if(col){try{await col.doc(id).delete()}catch(e){}}}
+
+// ---------- calendar (.ics) ----------
+function icsEsc(s){return String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')}
+function fold(line){const enc=new TextEncoder();let out='',cur='',n=0;const parts=window.Intl?.Segmenter?[...new Intl.Segmenter('th',{granularity:'grapheme'}).segment(line)].map(x=>x.segment):[...line];for(const ch of parts){const b=enc.encode(ch).length;if(n+b>73){out+=cur+'\r\n ';cur='';n=1}cur+=ch;n+=b}return out+cur}
+function dt(date,time){return date.replace(/-/g,'')+'T'+time.replace(':','')+'00'}
+function vevent(a){const s=parseDay(a.date);const by=['SU','MO','TU','WE','TH','FR','SA'];
+  const rr={daily:'FREQ=DAILY',weekdays:'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',weekly:'FREQ=WEEKLY;BYDAY='+by[s.getDay()],monthly:'FREQ=MONTHLY;BYMONTHDAY='+s.getDate()}[a.rep];
+  const st=new Date();const stamp=st.getUTCFullYear()+pad(st.getUTCMonth()+1)+pad(st.getUTCDate())+'T'+pad(st.getUTCHours())+pad(st.getUTCMinutes())+'00Z';
+  const L=['BEGIN:VEVENT','UID:'+a.id+'@nadngan','DTSTAMP:'+stamp,'DTSTART:'+dt(a.date,a.start),'DTEND:'+dt(a.date,a.end),'SUMMARY:'+icsEsc(a.name)];
+  if(a.place)L.push('LOCATION:'+icsEsc(a.place));if(a.note)L.push('DESCRIPTION:'+icsEsc(a.note));if(rr)L.push('RRULE:'+rr);
+  for(const m of a.rem)L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(a.name),'TRIGGER:-PT'+m+'M','END:VALARM');
+  L.push('END:VEVENT');return L}
+function ics(arr){return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nadngan//TH','CALSCALE:GREGORIAN',...arr.flatMap(vevent),'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n'}
+async function saveIcs(arr,name){
+  const text=ics(arr);
+  try{const f=new File([text],name,{type:'text/calendar'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});toast('เลือก "ปฏิทิน" แล้วกดเพิ่มทั้งหมด');return}}catch(e){if(e&&e.name==='AbortError')return}
+  const url=URL.createObjectURL(new Blob([text],{type:'text/calendar'}));const l=document.createElement('a');l.href=url;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  toast('กดเพิ่มทั้งหมด เพื่อใส่นัดลงปฏิทิน')}
+
+// ---------- in-page alarms ----------
+let actx=null;
+function beep(){if(!actx||!soundOn)return;try{const t=actx.currentTime;[0,.35,.7].forEach(o=>{const g=actx.createGain(),os=actx.createOscillator();os.frequency.value=880;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.3,t+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t+o+.25);os.connect(g).connect(actx.destination);os.start(t+o);os.stop(t+o+.3)})}catch(e){}}
+function showAlarm(o,m){const el=$('alarm');el.innerHTML=`<b>${esc(o.a.name)}</b>${m?esc(remLabel(m))+'ก่อนนัด · ':''}เริ่ม ${esc(o.a.start)}${o.a.place?' · '+esc(o.a.place):''}<br><button class="btn" type="button" id="alOk">รับทราบ</button>`;el.classList.add('on');beep();
+  try{navigator.vibrate?.([300,150,300])}catch(e){}
+  try{if(window.Notification&&Notification.permission==='granted'){const body=(m?remLabel(m)+'ก่อนนัด · ':'')+'เริ่ม '+o.a.start;navigator.serviceWorker?.ready.then(r=>r.showNotification('นัด: '+o.a.name,{body,tag:o.a.id+m})).catch(()=>{try{new Notification('นัด: '+o.a.name,{body})}catch(e){}})}}catch(e){}}
+function tick(){if(sample){render();return}const now=Date.now();const t=new Date();const t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()-1);
+  const fired=lsGet(FIRED,{});let changed=false;
+  for(const o of occList(appts,t0,9))for(const m of o.a.rem){const at=o.st.getTime()-m*60000;const key=o.a.id+'|'+o.st.getTime()+'|'+m;
+    if(at<=now&&now-at<10*60000&&!fired[key]){fired[key]=now;changed=true;showAlarm(o,m)}}
+  if(changed){for(const k in fired)if(now-fired[k]>9*864e5)delete fired[k];lsSet(FIRED,fired)}
+  render()}
+
+let tt;function toast(s){const el=$('toast');el.textContent=s;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),3800)}
+
+// ---------- events ----------
+document.addEventListener('click',e=>{const b=e.target.closest('[data-edit],[data-ics],[data-add],#alOk');if(!b)return;
+  if(b.id==='alOk'){$('alarm').classList.remove('on');return}
+  if(b.dataset.add){openForm();return}
+  const a=list().find(x=>x.id===(b.dataset.edit||b.dataset.ics));if(!a)return;
+  if(b.dataset.ics){e.stopPropagation();saveIcs([a],'นัด-'+a.date+'.ics');return}
+  openForm(a)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.row')){e.preventDefault();e.target.click()}if(e.key==='Escape'&&$('sheet').classList.contains('on'))closeForm()});
+$('addTop').onclick=$('addFab').onclick=()=>openForm();
+$('fCancel').onclick=closeForm;
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeForm()});
+$('fRem').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;remSel.has(m)?remSel.delete(m):remSel.add(m);drawRem()});
+['fDate','fStart','fEnd','fRep'].forEach(id=>{$(id).addEventListener('change',checkLive);$(id).addEventListener('input',checkLive)});
+$('form').addEventListener('submit',e=>{e.preventDefault();const a=readForm();if(!a.name||mins(a.end)<=mins(a.start)){checkLive();return}
+  if(!a.rem.length&&!$('fLive').dataset.ack){toast('ยังไม่ได้เลือกเวลาเตือน กดบันทึกอีกครั้งถ้าไม่ต้องการเตือน');$('fLive').dataset.ack=1;return}
+  delete $('fLive').dataset.ack;
+  const moved=!editing||sample||editing.date!==a.date||editing.start!==a.start;
+  if(sameDayHits.length&&moved&&!$('fLive').dataset.dayack){$('fLive').dataset.dayack=1;$('fSave').textContent='ยืนยัน ลงนัดวันนี้';toast('วันนี้มีนัดอยู่แล้ว เช็กก่อนรับปาก แล้วกดยืนยันอีกครั้ง');return}
+  saveOne(a);closeForm();toast('บันทึกแล้ว อย่าลืมกดเพิ่มลงปฏิทิน iPhone')});
+let delArm=0;$('fDel').onclick=()=>{if(!editing)return;if(Date.now()-delArm>3000){delArm=Date.now();$('fDel').textContent='กดอีกครั้งเพื่อลบ';setTimeout(()=>$('fDel').textContent='ลบนัด',3000);return}
+  delOne(editing.id);closeForm();$('fDel').textContent='ลบนัด';toast('ลบแล้ว')};
+$('exportAll').onclick=()=>{if(sample||!appts.length){toast('ยังไม่มีนัดของคุณ เพิ่มนัดก่อนนะ');return}saveIcs(appts,'นัดงานทั้งหมด.ics')};
+$('notifBtn').onclick=async()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume()}catch(e){}
+  soundOn=true;$('notifBtn').textContent='เสียงเตือนเปิดอยู่';
+  try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}
+  beep();toast('จะเด้งและส่งเสียงเตือนตราบที่หน้านี้เปิดอยู่')};
+
+// ---------- boot ----------
+appts=lsGet(LS,[]);if(!Array.isArray(appts))appts=[];sample=!appts.length;render();setInterval(tick,20000);setTimeout(tick,1500);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+$('syncNote').textContent='นัดเก็บไว้ในเครื่องนี้เท่านั้น';
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+}
+</script>
+</body>
+</html>

@@ -22,6 +22,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "CLOUDFLARE_API_TOKEN secret not set yet, skipping"; exit 0; fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then unset CLOUDFLARE_ACCOUNT_ID; fi
           npx --yes wrangler@3 deploy 2>&1 | tee out.txt
           URL=$(grep -o 'https://[a-zA-Z0-9.-]*workers\.dev' out.txt | head -1)
           echo "url=$URL" >> "$GITHUB_OUTPUT"

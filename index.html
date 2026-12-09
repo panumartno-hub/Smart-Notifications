@@ -65,6 +65,29 @@ button,select,input,textarea{font:inherit;color:inherit}
 .row.bad{box-shadow:inset 4px 0 0 var(--red);padding-left:12px}
 .row .warn{color:var(--red);font-size:14px;font-weight:500}
 .row.past{opacity:.5}
+.tabs{display:flex;gap:6px;margin-top:22px;background:var(--card);padding:4px;border-radius:14px;width:max-content;max-width:100%}
+.tabs button{min-height:40px;padding:6px 18px;border:0;border-radius:10px;background:transparent;cursor:pointer;font-weight:500}
+.tabs button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700}
+.calhd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px}
+.calhd b{font-size:22px}
+.calhd button{min-width:44px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:2px solid var(--ink)}
+.cal .wd{font-size:13px;color:var(--mute);text-align:center;padding:6px 0}
+.cell{min-height:96px;border:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:4px 5px;background:transparent;text-align:start;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.cell:nth-child(7n+1){border-left:1px solid var(--line)}
+.cell .n{font-size:14px;font-weight:700;width:26px;height:26px;display:grid;place-items:center;border-radius:99px}
+.cell.out{opacity:.4}
+.cell.today .n{background:var(--ink);color:var(--bg)}
+.cell.sel{outline:2.5px solid var(--ink);outline-offset:-2px;border-radius:4px}
+.cell.bad{background:var(--redbg)}
+.cell .ev{font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--note);padding-left:4px}
+.cell.bad .ev{border-color:var(--red)}
+.cell .more{font-size:13px;color:var(--mute)}
+.cell .dots{display:none;gap:3px;flex-wrap:wrap}
+.cell .dots i{width:7px;height:7px;border-radius:99px;background:var(--noteink);display:block}
+.cell.bad .dots i{background:var(--red)}
+.daypick{margin-top:14px}
+@media(max-width:600px){.cell{min-height:58px;align-items:center}.cell .ev,.cell .more{display:none}.cell .dots{display:flex}}
 .empty{color:var(--mute);padding:14px 4px}
 .tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 .how{background:var(--card);border-radius:16px;padding:20px 22px;margin-top:26px}
@@ -113,7 +136,9 @@ input,select,textarea{font-size:16px;padding:10px 12px;border:1.5px solid var(--
     <div class="clash" id="clash"></div>
   </section>
   <p class="small" id="sampleNote" hidden>นี่คือนัดตัวอย่าง จะหายไปเองเมื่อคุณเพิ่มนัดแรก</p>
+  <div class="tabs"><button type="button" id="tList" aria-pressed="true">รายการ</button><button type="button" id="tCal" aria-pressed="false">ปฏิทินเดือน</button></div>
   <section id="agenda" aria-label="นัด 14 วันข้างหน้า"></section>
+  <section id="calv" hidden aria-label="ปฏิทินรายเดือน"><div class="calhd"><button type="button" id="cPrev" aria-label="เดือนก่อน">‹</button><b id="cTitle"></b><button type="button" id="cNext" aria-label="เดือนถัดไป">›</button></div><div class="cal" id="cal"></div><div class="daypick" id="dayPick"></div></section>
   <div class="tools">
     <button class="btn pri" id="exportAll" type="button">ส่งนัดทั้งหมดเข้าปฏิทิน iPhone</button>
     <button class="btn" id="notifBtn" type="button">เปิดการแจ้งเตือนและเสียง</button>
@@ -228,15 +253,29 @@ function render(){
       :`<div class="empty">ว่าง ไม่มีนัด</div>`;
     h+='</div>'}
   $('agenda').innerHTML=h;
+  if(mode==='cal')renderCal(L,now);
 }
+const MONF=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+let mode=lsGet('nadngan.mode','list');let calM=new Date(new Date().getFullYear(),new Date().getMonth(),1);let selDay=ymd(new Date());
+function setMode(m){mode=m;lsSet('nadngan.mode',m);$('tList').setAttribute('aria-pressed',m==='list');$('tCal').setAttribute('aria-pressed',m==='cal');$('agenda').hidden=m==='cal';$('calv').hidden=m!=='cal';render()}
+function renderCal(L,now){
+  const first=new Date(calM.getFullYear(),calM.getMonth(),1);const start=addDays(first,-first.getDay());
+  const occ=occList(L,start,42);const cl=clashes(occ);const bad=new Set(cl.flatMap(p=>[p[0],p[1]]));const todayS=ymd(new Date());
+  $('cTitle').textContent=MONF[first.getMonth()]+' '+(first.getFullYear()+543);
+  let h=['อา','จ','อ','พ','พฤ','ศ','ส'].map(d=>`<div class="wd">${d}</div>`).join('');
+  for(let i=0;i<42;i++){const d=addDays(start,i);const k=ymd(d);const it=occ.filter(o=>o.day.getTime()===d.getTime());const isBad=it.some(o=>bad.has(o));
+    h+=`<button type="button" class="cell${d.getMonth()!==first.getMonth()?' out':''}${k===todayS?' today':''}${k===selDay?' sel':''}${isBad?' bad':''}" data-day="${k}" aria-label="${esc(thDate(d))} ${it.length} นัด"><span class="n">${d.getDate()}</span>${it.slice(0,3).map(o=>`<span class="ev">${esc(o.a.start)} ${esc(o.a.name)}</span>`).join('')}${it.length>3?`<span class="more">+${it.length-3}</span>`:''}<span class="dots">${it.slice(0,4).map(()=>'<i></i>').join('')}</span></button>`}
+  $('cal').innerHTML=h;
+  const sd=parseDay(selDay);const its=occ.filter(o=>o.day.getTime()===sd.getTime());const sel=its.length?its:occList(L,sd,1);
+  $('dayPick').innerHTML=`<div class="day"><h3>${esc(thDate(sd))}<span>${sel.length?sel.length+' นัด':''}</span></h3>${sel.length?sel.map(o=>`<div class="row${bad.has(o)?' bad':''}${o.en<now?' past':''}" tabindex="0" role="button" data-edit="${esc(o.a.id)}"><div class="tm">${esc(o.a.start)}<small>ถึง ${esc(o.a.end)}</small></div><div><div class="nm">${esc(o.a.name)}</div><div class="meta">${[o.a.place,REP[o.a.rep]].filter(Boolean).map(esc).join(' · ')}</div>${bad.has(o)?'<div class="warn">เวลาชนกับนัดอื่นในวันนี้</div>':''}</div></div>`).join(''):'<div class="empty">ว่าง ไม่มีนัด</div>'}</div><button class="btn" type="button" data-addday="${esc(selDay)}" style="margin-top:12px">+ เพิ่มนัดวันนี้</button>`}
 
 // ---------- form ----------
 let remSel=new Set();
 function drawRem(){$('fRem').innerHTML=REM.map(([m,l])=>`<button type="button" data-m="${m}" aria-pressed="${remSel.has(m)}">${m?esc(l)+' ก่อน':'ตรงเวลา'}</button>`).join('')}
-function openForm(a){
+function openForm(a,day){
   editing=a||null;const n=new Date();n.setMinutes(0);n.setHours(n.getHours()+1);
   $('fTitle').textContent=a?'แก้ไขนัด':'เพิ่มนัด';
-  $('fName').value=a?.name||'';$('fDate').value=a?.date||ymd(n);$('fStart').value=a?.start||pad(n.getHours())+':00';
+  $('fName').value=a?.name||'';$('fDate').value=a?.date||day||ymd(n);$('fStart').value=a?.start||pad(n.getHours())+':00';
   $('fEnd').value=a?.end||pad((n.getHours()+1)%24)+':00';$('fPlace').value=a?.place||'';$('fRep').value=a?.rep||'none';$('fNote').value=a?.note||'';
   remSel=new Set(a?a.rem:(lsGet('nadngan.defrem',[1440,60,15])));drawRem();
   $('fDel').style.visibility=a&&!sample?'visible':'hidden';
@@ -303,7 +342,9 @@ function tick(){if(sample){render();return}const now=Date.now();const t=new Date
 let tt;function toast(s){const el=$('toast');el.textContent=s;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),3800)}
 
 // ---------- events ----------
-document.addEventListener('click',e=>{const b=e.target.closest('[data-edit],[data-ics],[data-add],#alOk');if(!b)return;
+document.addEventListener('click',e=>{const c=e.target.closest('[data-day]');if(c){selDay=c.dataset.day;const d=parseDay(selDay);if(d.getMonth()!==calM.getMonth())calM=new Date(d.getFullYear(),d.getMonth(),1);render();return}
+  const ad=e.target.closest('[data-addday]');if(ad){openForm(null,ad.dataset.addday);return}
+  const b=e.target.closest('[data-edit],[data-ics],[data-add],#alOk');if(!b)return;
   if(b.id==='alOk'){$('alarm').classList.remove('on');return}
   if(b.dataset.add){openForm();return}
   const a=list().find(x=>x.id===(b.dataset.edit||b.dataset.ics));if(!a)return;
@@ -312,6 +353,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-edit],[dat
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.row')){e.preventDefault();e.target.click()}if(e.key==='Escape'&&$('sheet').classList.contains('on'))closeForm()});
 $('addTop').onclick=$('addFab').onclick=()=>openForm();
 $('fCancel').onclick=closeForm;
+$('tList').onclick=()=>setMode('list');$('tCal').onclick=()=>setMode('cal');
+$('cPrev').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);render()};
+$('cNext').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);render()};
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeForm()});
 $('fRem').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;remSel.has(m)?remSel.delete(m):remSel.add(m);drawRem()});
 ['fDate','fStart','fEnd','fRep'].forEach(id=>{$(id).addEventListener('change',checkLive);$(id).addEventListener('input',checkLive)});
@@ -330,7 +374,7 @@ $('notifBtn').onclick=async()=>{try{actx=actx||new (window.AudioContext||window.
   beep();toast('จะเด้งและส่งเสียงเตือนตราบที่หน้านี้เปิดอยู่')};
 
 // ---------- boot ----------
-appts=lsGet(LS,[]);if(!Array.isArray(appts))appts=[];sample=!appts.length;render();setInterval(tick,20000);setTimeout(tick,1500);
+appts=lsGet(LS,[]);if(!Array.isArray(appts))appts=[];sample=!appts.length;setMode(mode==='cal'?'cal':'list');setInterval(tick,20000);setTimeout(tick,1500);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('syncNote').textContent='นัดเก็บไว้ในเครื่องนี้เท่านั้น';
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});

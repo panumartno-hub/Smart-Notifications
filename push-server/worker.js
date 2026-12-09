@@ -1,4 +1,5 @@
 // นัดงาน push server: one Durable Object per subscribed device.
+// deploy trigger: 2026-12-09
 // It wakes itself (alarm) at the next reminder time and sends an empty Web Push;
 // the app's service worker then fetches the reminder text from /due.
 const SUBJECT = 'https://panumartno-hub.github.io/Smart-Notifications/';

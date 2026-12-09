@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="นัดงาน">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#ffd23f">
+<script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -145,6 +146,8 @@ input,select,textarea{font-size:16px;padding:10px 12px;border:1.5px solid var(--
   </div>
   <section class="how">
     <h2>ให้ iPhone เตือนแม้ปิดแอปอยู่</h2>
+    <p id="pushHelp" style="margin:0 0 8px">วิธีที่ง่ายที่สุด: เปิดแอปจากไอคอนบนหน้าจอโฮม แล้วกด <b>เปิดการแจ้งเตือนและเสียง</b> แอปจะเด้งเตือนเองทุกรอบที่ตั้งไว้ เปิดแอปบ้างอย่างน้อยเดือนละครั้งเพื่ออัปเดตนัดที่ตั้งซ้ำ</p>
+    <p style="margin:0 0 4px">หรือใช้ปฏิทิน iPhone เป็นตัวเตือน:</p>
     <ol>
       <li>กด <b>ส่งนัดทั้งหมดเข้าปฏิทิน iPhone</b> แล้วเลือก <b>บันทึกไปยังแอปไฟล์</b></li>
       <li>เปิดแอป <b>ไฟล์</b> กดไฟล์ <b>นัดงานทั้งหมด.ics</b></li>
@@ -303,9 +306,9 @@ function checkLive(){const c=readForm();const box=$('fLive');sameDayHits=[];$('f
 async function saveOne(a){
   if(sample){sample=false;appts=[]}
   const i=appts.findIndex(x=>x.id===a.id);if(i>=0)appts[i]=a;else appts.push(a);
-  lsSet(LS,appts);lsSet('nadngan.defrem',a.rem);render();
+  lsSet(LS,appts);lsSet('nadngan.defrem',a.rem);render();syncPush();
   if(col){try{await col.doc(a.id).set(a)}catch(e){toast('บันทึกในเครื่องแล้ว แต่ซิงก์ไม่สำเร็จ')}}}
-async function delOne(id){appts=appts.filter(a=>a.id!==id);lsSet(LS,appts);if(!appts.length)sample=true;render();
+async function delOne(id){appts=appts.filter(a=>a.id!==id);lsSet(LS,appts);syncPush();if(!appts.length)sample=true;render();
   if(col){try{await col.doc(id).delete()}catch(e){}}}
 
 // ---------- calendar (.ics) ----------
@@ -334,12 +337,34 @@ async function shareIcs(arr,name){
     if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});showGuide();return}}catch(e){if(e&&e.name==='AbortError')return}
   const url=URL.createObjectURL(new Blob([text],{type:'text/calendar'}));const l=document.createElement('a');l.href=url;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 
+// ---------- push notifications (work while the app is closed) ----------
+const API=String(self.PUSH_API||'').replace(/\/$/,'');
+const pushOK=()=>!!API&&'serviceWorker' in navigator&&'PushManager' in window;
+function u8(s){s=s.replace(/-/g,'+').replace(/_/g,'/');const b=atob(s+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function pushSub(){if(!pushOK())return null;try{return await (await navigator.serviceWorker.ready).pushManager.getSubscription()}catch(e){return null}}
+function upcomingRem(){const now=Date.now();const t=new Date();const t0=new Date(t.getFullYear(),t.getMonth(),t.getDate());const out=[];
+  for(const o of occList(appts,t0,45))for(const m of o.a.rem){const at=o.st.getTime()-m*60000;if(at>now)out.push({at,title:'นัด: '+o.a.name,body:(m?remLabel(m)+'ก่อนนัด · ':'ถึงเวลานัด · ')+'เริ่ม '+o.a.start+(o.a.place?' · '+o.a.place:''),tag:o.a.id+'|'+m})}
+  return out.sort((a,b)=>a.at-b.at).slice(0,400)}
+async function syncNow(sub){const r=await fetch(API+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON(),reminders:upcomingRem()})});if(!r.ok)throw new Error('sync '+r.status);return r.json()}
+let syncT;function syncPush(){clearTimeout(syncT);syncT=setTimeout(async()=>{try{const sub=await pushSub();if(sub)await syncNow(sub)}catch(e){}},800)}
+async function enablePush(){
+  if(!API){toast('ระบบแจ้งเตือนเด้งเองยังไม่เปิดใช้ ตอนนี้ให้ส่งนัดเข้าปฏิทิน iPhone ไปก่อน');return}
+  if(!pushOK()){toast('เพิ่มแอปลงหน้าจอโฮมก่อน แล้วเปิดจากไอคอน จึงจะเปิดการแจ้งเตือนได้');return}
+  try{if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){toast('ยังไม่ได้อนุญาต ไปที่ ตั้งค่า > การแจ้งเตือน > นัดงาน เพื่อเปิด');return}
+    const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+    if(!sub){const {key}=await (await fetch(API+'/vapid')).json();sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)})}
+    const res=await syncNow(sub);
+    await fetch(API+'/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON()})});
+    $('notifBtn').textContent='แจ้งเตือนเปิดอยู่ · กดเพื่อทดสอบ';
+    toast('เปิดแล้ว ส่งแจ้งเตือนทดสอบให้แล้ว ตั้งเวลาเตือนไว้ '+res.count+' รอบ')}
+  catch(e){toast('เปิดการแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง')}}
+
 // ---------- in-page alarms ----------
 let actx=null;
 function beep(){if(!actx||!soundOn)return;try{const t=actx.currentTime;[0,.35,.7].forEach(o=>{const g=actx.createGain(),os=actx.createOscillator();os.frequency.value=880;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.3,t+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t+o+.25);os.connect(g).connect(actx.destination);os.start(t+o);os.stop(t+o+.3)})}catch(e){}}
 function showAlarm(o,m){const el=$('alarm');el.innerHTML=`<b>${esc(o.a.name)}</b>${m?esc(remLabel(m))+'ก่อนนัด · ':''}เริ่ม ${esc(o.a.start)}${o.a.place?' · '+esc(o.a.place):''}<br><button class="btn" type="button" id="alOk">รับทราบ</button>`;el.classList.add('on');beep();
   try{navigator.vibrate?.([300,150,300])}catch(e){}
-  try{if(window.Notification&&Notification.permission==='granted'){const body=(m?remLabel(m)+'ก่อนนัด · ':'')+'เริ่ม '+o.a.start;navigator.serviceWorker?.ready.then(r=>r.showNotification('นัด: '+o.a.name,{body,tag:o.a.id+m})).catch(()=>{try{new Notification('นัด: '+o.a.name,{body})}catch(e){}})}}catch(e){}}
+  try{if(window.Notification&&Notification.permission==='granted'){const body=(m?remLabel(m)+'ก่อนนัด · ':'')+'เริ่ม '+o.a.start;navigator.serviceWorker?.ready.then(r=>r.showNotification('นัด: '+o.a.name,{body,tag:o.a.id+'|'+m})).catch(()=>{try{new Notification('นัด: '+o.a.name,{body})}catch(e){}})}}catch(e){}}
 function tick(){if(sample){render();return}const now=Date.now();const t=new Date();const t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()-1);
   const fired=lsGet(FIRED,{});let changed=false;
   for(const o of occList(appts,t0,9))for(const m of o.a.rem){const at=o.st.getTime()-m*60000;const key=o.a.id+'|'+o.st.getTime()+'|'+m;
@@ -378,15 +403,14 @@ let delArm=0;$('fDel').onclick=()=>{if(!editing)return;if(Date.now()-delArm>3000
   delOne(editing.id);closeForm();$('fDel').textContent='ลบนัด';toast('ลบแล้ว')};
 $('exportAll').onclick=()=>{if(sample||!appts.length){toast('ยังไม่มีนัดของคุณ เพิ่มนัดก่อนนะ');return}saveIcs(appts,'นัดงานทั้งหมด.ics')};
 $('notifBtn').onclick=async()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume()}catch(e){}
-  soundOn=true;$('notifBtn').textContent='เสียงเตือนเปิดอยู่';
-  try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}
-  beep();toast('จะเด้งและส่งเสียงเตือนตราบที่หน้านี้เปิดอยู่')};
+  soundOn=true;beep();await enablePush()};
 
 // ---------- boot ----------
 appts=lsGet(LS,[]);if(!Array.isArray(appts))appts=[];sample=!appts.length;setMode(mode==='cal'?'cal':'list');setInterval(tick,20000);setTimeout(tick,1500);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-$('syncNote').textContent='นัดเก็บไว้ในเครื่องนี้เท่านั้น';
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+$('syncNote').textContent='นัดเก็บไว้ในเครื่องนี้ เวลาเตือนส่งไปที่เซิร์ฟเวอร์แจ้งเตือนเพื่อให้เด้งตรงเวลา';if(!API)$('pushHelp').hidden=true;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();syncPush()}});
+syncPush();pushSub().then(s=>{if(s)$('notifBtn').textContent='แจ้งเตือนเปิดอยู่ · กดเพื่อทดสอบ'});
 }
 </script>
 </body>

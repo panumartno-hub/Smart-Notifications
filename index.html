@@ -141,16 +141,15 @@ input,select,textarea{font-size:16px;padding:10px 12px;border:1.5px solid var(--
   <section id="calv" hidden aria-label="ปฏิทินรายเดือน"><div class="calhd"><button type="button" id="cPrev" aria-label="เดือนก่อน">‹</button><b id="cTitle"></b><button type="button" id="cNext" aria-label="เดือนถัดไป">›</button></div><div class="cal" id="cal"></div><div class="daypick" id="dayPick"></div></section>
   <div class="tools">
     <button class="btn pri" id="exportAll" type="button">ส่งนัดทั้งหมดเข้าปฏิทิน iPhone</button>
-    <button class="btn" id="shareAll" type="button">บันทึกเป็นไฟล์ .ics</button>
     <button class="btn" id="notifBtn" type="button">เปิดการแจ้งเตือนและเสียง</button>
   </div>
   <section class="how">
     <h2>ให้ iPhone เตือนแม้ปิดแอปอยู่</h2>
     <ol>
-      <li>กด <b>เพิ่มลงปฏิทิน iPhone</b> ที่นัด หรือ <b>ส่งนัดทั้งหมดเข้าปฏิทิน iPhone</b> จะขึ้นหน้ารายการนัดของปฏิทิน</li>
-      <li>กด <b>เพิ่มทั้งหมด</b> (Add All) แล้วกด <b>เสร็จสิ้น</b> เพื่อกลับเข้าแอป ปฏิทิน iPhone จะเตือนตามเวลาที่ตั้งไว้ทุกรอบ แม้ไม่ได้เปิดหน้านี้ และไม่ต้องต่อเน็ต</li>
-      <li>ถ้าไม่ขึ้นหน้าปฏิทิน ให้กด <b>บันทึกเป็นไฟล์ .ics</b> เลือกบันทึกไปยังแอปไฟล์ แล้วเปิดไฟล์นั้นจากแอปไฟล์</li>
-      <li>ถ้าแก้นัดในนี้ ให้ส่งเข้าปฏิทินใหม่ แล้วลบนัดเก่าในปฏิทิน</li>
+      <li>กด <b>ส่งนัดทั้งหมดเข้าปฏิทิน iPhone</b> แล้วเลือก <b>บันทึกไปยังแอปไฟล์</b></li>
+      <li>เปิดแอป <b>ไฟล์</b> กดไฟล์ <b>นัดงานทั้งหมด.ics</b></li>
+      <li>กด <b>เพิ่มทั้งหมด</b> (Add All) ปฏิทิน iPhone จะเตือนตามเวลาที่ตั้งไว้ทุกรอบ แม้ไม่ได้เปิดหน้านี้ และไม่ต้องต่อเน็ต</li>
+            <li>ถ้าแก้นัดในนี้ ให้ส่งเข้าปฏิทินใหม่ แล้วลบนัดเก่าในปฏิทิน</li>
     </ol>
     <p class="small">ขณะเปิดหน้านี้อยู่ แอปจะเด้งเตือนและส่งเสียงให้ด้วย แต่หน้าเว็บที่ปิดไปแล้วเตือนเองไม่ได้ จึงใช้ปฏิทิน iPhone เป็นตัวเตือนหลัก <span id="syncNote"></span></p>
   </section>
@@ -323,6 +322,8 @@ function vevent(a){const s=parseDay(a.date);const by=['SU','MO','TU','WE','TH','
 function ics(arr){return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nadngan//TH','CALSCALE:GREGORIAN',...arr.flatMap(vevent),'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n'}
 // open straight in iOS Calendar's "Add All" preview
 function saveIcs(arr,name){
+  // Home Screen apps on iOS block data: links, so go through Save to Files there
+  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){shareIcs(arr,name);return}
   const text=ics(arr);
   location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(text);
   toast('กด "เพิ่มทั้งหมด" เพื่อใส่นัดลงปฏิทิน')}
@@ -330,7 +331,7 @@ function saveIcs(arr,name){
 async function shareIcs(arr,name){
   const text=ics(arr);
   try{const f=new File([text],name,{type:'text/calendar'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});toast('ถ้าเลือก "บันทึกไปยังแอปไฟล์" ให้เปิดไฟล์จากแอปไฟล์ แล้วกดเพิ่มทั้งหมด');return}}catch(e){if(e&&e.name==='AbortError')return}
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});showGuide();return}}catch(e){if(e&&e.name==='AbortError')return}
   const url=URL.createObjectURL(new Blob([text],{type:'text/calendar'}));const l=document.createElement('a');l.href=url;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 
 // ---------- in-page alarms ----------
@@ -346,13 +347,14 @@ function tick(){if(sample){render();return}const now=Date.now();const t=new Date
   if(changed){for(const k in fired)if(now-fired[k]>9*864e5)delete fired[k];lsSet(FIRED,fired)}
   render()}
 
+function showGuide(){const el=$('alarm');el.style.background='var(--ink)';el.style.color='var(--bg)';el.innerHTML='<b>ขั้นต่อไป ใส่นัดลงปฏิทิน</b>1. เปิดแอป <b>ไฟล์</b> (Files)<br>2. กดไฟล์ <b>นัดงานทั้งหมด.ics</b> ที่เพิ่งบันทึก<br>3. กด <b>เพิ่มทั้งหมด</b> ปฏิทินจะเตือนตามเวลาที่ตั้งไว้<br><button class="btn" type="button" id="alOk" style="border-color:currentColor;color:inherit">เข้าใจแล้ว</button>';el.classList.add('on')}
 let tt;function toast(s){const el=$('toast');el.textContent=s;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),3800)}
 
 // ---------- events ----------
 document.addEventListener('click',e=>{const c=e.target.closest('[data-day]');if(c){selDay=c.dataset.day;const d=parseDay(selDay);if(d.getMonth()!==calM.getMonth())calM=new Date(d.getFullYear(),d.getMonth(),1);render();return}
   const ad=e.target.closest('[data-addday]');if(ad){openForm(null,ad.dataset.addday);return}
   const b=e.target.closest('[data-edit],[data-ics],[data-add],#alOk');if(!b)return;
-  if(b.id==='alOk'){$('alarm').classList.remove('on');return}
+  if(b.id==='alOk'){const el=$('alarm');el.classList.remove('on');el.style.background='';el.style.color='';return}
   if(b.dataset.add){openForm();return}
   const a=list().find(x=>x.id===(b.dataset.edit||b.dataset.ics));if(!a)return;
   if(b.dataset.ics){e.stopPropagation();saveIcs([a],'นัด-'+a.date+'.ics');return}
@@ -374,7 +376,6 @@ $('form').addEventListener('submit',e=>{e.preventDefault();const a=readForm();if
   saveOne(a);closeForm();toast('บันทึกแล้ว อย่าลืมกดเพิ่มลงปฏิทิน iPhone')});
 let delArm=0;$('fDel').onclick=()=>{if(!editing)return;if(Date.now()-delArm>3000){delArm=Date.now();$('fDel').textContent='กดอีกครั้งเพื่อลบ';setTimeout(()=>$('fDel').textContent='ลบนัด',3000);return}
   delOne(editing.id);closeForm();$('fDel').textContent='ลบนัด';toast('ลบแล้ว')};
-$('shareAll').onclick=()=>{if(sample||!appts.length){toast('ยังไม่มีนัดของคุณ เพิ่มนัดก่อนนะ');return}shareIcs(appts,'นัดงานทั้งหมด.ics')};
 $('exportAll').onclick=()=>{if(sample||!appts.length){toast('ยังไม่มีนัดของคุณ เพิ่มนัดก่อนนะ');return}saveIcs(appts,'นัดงานทั้งหมด.ics')};
 $('notifBtn').onclick=async()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume()}catch(e){}
   soundOn=true;$('notifBtn').textContent='เสียงเตือนเปิดอยู่';
